@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Transport Dispatch Portal</title>
+<style>
+:root{font-family:Inter,Arial,sans-serif;color:#172033;background:#f3f6fb}
+*{box-sizing:border-box}body{margin:0;padding:28px 16px 48px}
+.wrap{max-width:920px;margin:auto}
+.sticky-top{position:sticky;top:0;z-index:20;background:#f3f6fb;padding:10px 0 12px;margin-top:-10px}
+.sticky-top .panel{margin-bottom:0;box-shadow:0 8px 18px #1c315012}
+header{margin-bottom:22px}h1{font-size:27px;margin:0 0 7px;letter-spacing:-.5px}
+.sub{color:#667085;font-size:14px}
+.panel{background:#fff;border:1px solid #e4e9f1;border-radius:15px;padding:22px;margin-bottom:18px;box-shadow:0 5px 18px #1c31500a}
+.top-fields{display:grid;grid-template-columns:1fr 1.5fr;gap:16px}
+label{display:block;font-size:13px;font-weight:650;margin-bottom:8px;color:#344054}
+input{width:100%;border:1px solid #d0d7e2;border-radius:9px;padding:12px 13px;font-size:15px;background:#fff;color:#172033;outline:none}
+input:focus{border-color:#4778d0;box-shadow:0 0 0 3px #4778d01a}
+input.duplicate{border-color:#d92d20;background:#fff6f5}
+.field-error{display:none;color:#c43227;font-size:12px;margin-top:6px;font-weight:600}
+.field-error.show{display:block}
+.invoice.has-duplicate{border-color:#f1aaa5;background:#fffafa}
+.section-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}
+h2{font-size:18px;margin:0}.muted{font-size:13px;color:#667085;margin-top:4px}
+.invoice{border:1px solid #e6eaf0;background:#fbfcfe;border-radius:11px;padding:15px;margin:12px 0}
+.invoice-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;font-size:13px;font-weight:700;color:#475467}
+.fields{display:grid;grid-template-columns:1.2fr 1.2fr .8fr;gap:12px}
+.btn{border:0;border-radius:9px;padding:11px 16px;font-weight:700;font-size:14px;cursor:pointer}
+.btn-add{background:#edf3ff;color:#2458ad}.btn-add:hover{background:#e1ebff}
+.btn-submit{background:#245fca;color:#fff;padding:13px 22px}.btn-submit:hover{background:#194fae}
+.btn-remove{background:transparent;color:#c03939;padding:4px 7px;font-size:12px}
+.actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}
+.note{font-size:12px;color:#667085}
+.status{display:none;margin-top:14px;padding:11px 13px;border-radius:8px;background:#ecfdf3;color:#067647;font-size:13px}
+.submitted-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.download{background:#e9f7ef;color:#147443}
+.empty{color:#98a2b3;font-size:13px;margin:13px 0 0}
+
+.tbl{overflow-x:auto;margin-top:14px}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #e6eaf0}
+th{background:#f3f6fb;color:#475467;font-weight:700}
+.loadnote{font-size:12px;color:#667085;margin-top:10px}
+.btn:disabled{opacity:.6;cursor:wait}
+@media(max-width:620px){body{padding:18px 12px 32px}.panel{padding:17px}.top-fields,.fields{grid-template-columns:1fr;gap:12px}.section-head,.submitted-head{align-items:flex-start;flex-direction:column}.actions{align-items:stretch;flex-direction:column-reverse}.btn-submit,.btn-add{width:100%}h1{font-size:23px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Transport Dispatch Portal</h1>
+  <div class="sub">Enter transporter details and add as many invoice records as needed.</div>
+</header>
+
+<form id="dispatchForm">
+  <div class="sticky-top">
+  <section class="panel">
+    <div class="top-fields">
+      <div><label for="dispatchDate">Date</label><input id="dispatchDate" type="date" required></div>
+      <div><label for="transporter">Transporter Name</label><input id="transporter" type="text" placeholder="Enter transporter name" required></div>
+    </div>
+  </section>
+  </div>
+
+  <section class="panel">
+    <div class="section-head">
+      <div><h2>Invoice Details</h2><div class="muted">Add one row for each invoice under this transporter.</div></div>
+      <span class="muted" id="invoiceCount">1 invoice</span>
+    </div>
+    <div id="invoiceRows"></div>
+    <button class="btn btn-add" type="button" id="addInvoice">＋ Add Invoice</button>
+    <div class="actions">
+      <span class="note">All fields are required for every invoice.</span>
+      <button class="btn btn-submit" type="submit">Submit Details</button>
+    </div>
+    <div class="status" id="status" role="status"></div>
+  </section>
+</form>
+
+<section class="panel">
+  <div class="submitted-head">
+    <div><h2>Submitted Records</h2><div class="muted">All submitted invoices will be included in the Excel export.</div></div>
+    <button class="btn download" type="button" id="downloadBtn">↓ Download Excel</button>
+  </div>
+  <div id="recordSummary" class="empty">Loading saved records…</div>
+  <div class="tbl" id="tableWrap" style="display:none"><table><thead><tr><th>Date</th><th>Transporter</th><th>Invoice No</th><th>LR No</th><th>Box Count</th></tr></thead><tbody id="recBody"></tbody></table></div>
+  <div class="loadnote" id="loadNote"></div>
+</section>
+</div>
+<script>
+const rows = document.getElementById('invoiceRows');
+const count = document.getElementById('invoiceCount');
+const statusBox = document.getElementById('status');
+const recordSummary = document.getElementById('recordSummary');
+const tableWrap = document.getElementById('tableWrap');
+const recBody = document.getElementById('recBody');
+const loadNote = document.getElementById('loadNote');
+const submitBtn = document.querySelector('.btn-submit');
+let saved = [];
+let nextId = 1;
+
+function showStatus(msg, ok){
+  statusBox.style.display='block';
+  statusBox.style.background = ok ? '#ecfdf3' : '#fff4e5';
+  statusBox.style.color = ok ? '#067647' : '#9a5310';
+  statusBox.textContent = msg;
+}
+function norm(v){return String(v).trim().toLocaleLowerCase();}
+
+function addRow(){
+  const n = nextId++;
+  const card = document.createElement('div');
+  card.className = 'invoice';
+  card.dataset.row = n;
+  card.innerHTML = `
+    <div class="invoice-head"><span>INVOICE ENTRY ${rows.children.length + 1}</span>
+    <button class="btn btn-remove" type="button" aria-label="Remove invoice">Remove</button></div>
+    <div class="fields">
+      <div><label>Invoice No</label><input name="invoice" type="text" placeholder="Enter invoice number" required><div class="field-error">Duplicate invoice number</div></div>
+      <div><label>LR No</label><input name="lr" type="text" placeholder="Enter LR number" required></div>
+      <div><label>Box Count</label><input name="boxes" type="number" min="0" step="1" placeholder="0" required></div>
+    </div>`;
+  card.querySelector('.btn-remove').addEventListener('click',()=>{if(rows.children.length>1){card.remove();renumber();}});
+  rows.appendChild(card);
+  renumber();
+}
+function renumber(){
+  [...rows.children].forEach((el,i)=>el.querySelector('.invoice-head span').textContent=`INVOICE ENTRY ${i+1}`);
+  count.textContent=`${rows.children.length} invoice${rows.children.length===1?'':'s'}`;
+  validateDuplicateInvoices();
+}
+function validateDuplicateInvoices(){
+  const inputs=[...rows.querySelectorAll('.invoice')].map(c=>c.querySelector('[name="invoice"]'));
+  const normalized=inputs.map(i=>norm(i.value));
+  const savedSet=new Set(saved.map(r=>norm(r.invoice)));
+  let any=false;
+  inputs.forEach((input,i)=>{
+    const v=normalized[i];
+    const inForm = v!=='' && normalized.filter(x=>x===v).length>1;
+    const inSaved = v!=='' && savedSet.has(v);
+    const dup = inForm || inSaved;
+    if(dup) any=true;
+    input.classList.toggle('duplicate',dup);
+    const err=input.parentElement.querySelector('.field-error');
+    err.textContent = inSaved ? 'This invoice number is already saved' : 'Duplicate invoice number';
+    err.classList.toggle('show',dup);
+    input.closest('.invoice').classList.toggle('has-duplicate',dup);
+  });
+  return any;
+}
+document.getElementById('addInvoice').addEventListener('click',addRow);
+rows.addEventListener('input',e=>{ if(e.target.matches('[name="invoice"]')) validateDuplicateInvoices(); });
+
+document.getElementById('dispatchDate').value = new Date().toLocaleDateString('en-CA');
+addRow();
+
+function renderRecords(){
+  recBody.textContent='';
+  if(!saved.length){
+    recordSummary.className='empty';recordSummary.textContent='No records submitted yet.';
+    tableWrap.style.display='none';return;
+  }
+  recordSummary.className='';
+  recordSummary.textContent=`${saved.length} invoice record(s) saved. Everyone using this portal sees the same list.`;
+  tableWrap.style.display='block';
+  saved.forEach(r=>{
+    const tr=document.createElement('tr');
+    [r.date,r.transporter,r.invoice,r.lr,r.boxes].forEach(v=>{
+      const td=document.createElement('td');td.textContent=v==null?'':String(v);tr.appendChild(td);
+    });
+    recBody.appendChild(tr);
+  });
+}
+
+async function loadRecords(){
+  try{
+    const res = await fetch('/api/records',{cache:'no-store'});
+    if(!res.ok) throw new Error('bad status');
+    saved = await res.json();
+    loadNote.textContent='';
+    renderRecords();
+    validateDuplicateInvoices();
+  }catch(e){
+    loadNote.textContent='Could not reach the server. Retrying…';
+  }
+}
+loadRecords();
+setInterval(loadRecords,10000);   // pick up records added by other people
+
+document.getElementById('dispatchForm').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const date=document.getElementById('dispatchDate').value;
+  const transporter=document.getElementById('transporter').value.trim();
+  await loadRecords();
+  if(validateDuplicateInvoices()){
+    showStatus('Duplicate invoice number found. Please correct the highlighted invoice entries before submitting.',false);return;
+  }
+  const invoices=[...rows.querySelectorAll('.invoice')].map(card=>({
+    invoice:card.querySelector('[name="invoice"]').value.trim(),
+    lr:card.querySelector('[name="lr"]').value.trim(),
+    boxes:Number(card.querySelector('[name="boxes"]').value)
+  }));
+  if(!date||!transporter||invoices.some(x=>!x.invoice||!x.lr||cardinalityInvalid(x.boxes))){
+    showStatus('Please complete all fields. Box Count must be zero or more.',false);return;
+  }
+  submitBtn.disabled=true;
+  try{
+    const res = await fetch('/api/records',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({date,transporter,invoices})
+    });
+    const out = await res.json().catch(()=>({}));
+    if(!res.ok){
+      showStatus(out.error || 'Could not save. Please try again.',false);
+      await loadRecords();
+      return;
+    }
+    showStatus(`Successfully submitted ${invoices.length} invoice(s) for ${transporter}.`,true);
+    document.getElementById('transporter').value='';
+    rows.innerHTML='';nextId=1;addRow();
+    await loadRecords();
+  }catch(err){
+    showStatus('Could not save. Please check your connection and try again.',false);
+  }finally{
+    submitBtn.disabled=false;
+  }
+});
+function cardinalityInvalid(n){return !Number.isInteger(n)||n<0}
+
+document.getElementById('downloadBtn').addEventListener('click',()=>{
+  if(!saved.length){showStatus('No submitted records to download yet.',false);return;}
+  window.location.href='/api/export.csv';
+});
+</script>
+</body>
+</html>
